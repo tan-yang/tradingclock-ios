@@ -54,6 +54,9 @@ private struct MarketsContent: View {
     private func header(active: Int, total: Int) -> some View {
         let lang = model.lang
         let summary = I18n.activeSummary(lang)
+        let summaryPrefix = Text(summary.prefix).foregroundStyle(theme.textSecondary)
+        let summaryCount = Text("\(active)").foregroundStyle(theme.accent).fontWeight(.semibold)
+        let summaryRest = Text(" / \(total)\(summary.suffix)").foregroundStyle(theme.textSecondary)
         return VStack(spacing: 4) {
             Text(headerDate(lang: lang).uppercased())
                 .font(.system(size: 12, weight: .semibold))
@@ -67,13 +70,9 @@ private struct MarketsContent: View {
                 )
                 .minimumScaleFactor(0.6)
                 .lineLimit(1)
-            (
-                Text(summary.prefix).foregroundStyle(theme.textSecondary)
-                + Text("\(active)").foregroundStyle(theme.accent).fontWeight(.semibold)
-                + Text(" / \(total)\(summary.suffix)").foregroundStyle(theme.textSecondary)
-            )
-            .font(.system(size: 13, weight: .medium))
-            .tracking(0.3)
+            Text("\(summaryPrefix)\(summaryCount)\(summaryRest)")
+                .font(.system(size: 13, weight: .medium))
+                .tracking(0.3)
         }
         .padding(.bottom, 4)
         .accessibilityElement(children: .combine)
@@ -229,13 +228,10 @@ private struct ExchangeCard: View {
     @ViewBuilder
     private func infoText(_ parts: (String, String?), theme: AppTheme) -> some View {
         if let duration = parts.1 {
-            (
-                Text(parts.0).foregroundStyle(theme.textSecondary)
-                + Text(duration).foregroundStyle(theme.textPrimary).fontWeight(.semibold)
-            )
-            .monospacedDigit()
-            .contentTransition(.numericText())
-            .animation(.snappy(duration: 0.25), value: duration)
+            Text("\(Text(parts.0).foregroundStyle(theme.textSecondary))\(Text(duration).foregroundStyle(theme.textPrimary).fontWeight(.semibold))")
+                .monospacedDigit()
+                .contentTransition(.numericText())
+                .animation(.snappy(duration: 0.25), value: duration)
         } else {
             Text(parts.0)
                 .foregroundStyle(theme.textSecondary)
