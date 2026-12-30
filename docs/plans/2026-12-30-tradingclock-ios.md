@@ -58,7 +58,10 @@
 
 ## 验收
 
-1. 本地 `swift test` 全绿（时间引擎与 JS 用例逐条对齐）
-2. 本地校验 `project.yml` / 工作流 YAML / Info.plist / xcassets JSON / shell 脚本
-3. GitHub Actions 两个 Job 成功，产出 IPA 并通过 `verify-ipa.sh`
-4. 交付 IPA 路径与 iloader 安装步骤（真机验收由用户完成）
+- [x] 1. 本地 `swift test` 全绿（96 条：时间引擎 58 / i18n 19 / 设置 9 / 通知规划 10）
+- [x] 2. 本地校验 `project.yml` / 工作流 YAML / Info.plist / xcassets JSON / shell 脚本
+- [x] 3. GitHub Actions 两个 Job 成功（run 52792794124，Xcode 26.6 + iPhoneOS 26.5 SDK，
+      零 Swift 警告），产出 IPA 并通过 `verify-ipa.sh`（arm64、iOS 26.0、iPhone + iPad）
+- [x] 4. 真机安装运行正常（用户 2026-12-31 验收）
+- 备注：GitHub 托管 macOS runner 高峰会排队 15 分钟后被自动取消（0 步骤、`runner_name` 为空），
+  重跑即可；功能与第一次成功构建（18c5d20）一致。
