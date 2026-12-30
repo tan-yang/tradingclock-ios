@@ -1,0 +1,44 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# XcodeGen / Xcode 生成物
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+DerivedData/
+build/
+.swiftpm/
+*.xcresult
+*.hmap
+*.dSYM
+*.dSYM.zip
+
+# SwiftPM 本地产物
+.build/
+
+# 构建与诊断产物（不要提交到仓库）
+*.ipa
+ci-logs/
+
+# 签名材料、描述文件、配对文件、密钥与本地凭据 —— 永远不要提交
+*.p12
+*.pfx
+*.p8
+*.pem
+*.key
+*.cer
+*.crt
+*.der
+*.mobileprovision
+*.provisionprofile
+*.mobiledevicepairing
+*.pairing
+*pairing*.plist
+*.provision*
+.env
+.env.*
+Secrets/
+secrets/
+certificates/

@@ -1,0 +1,132 @@
+name: iOS CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "macOS runner label"
+        required: true
+        default: "macos-26"
+        type: choice
+        options:
+          - macos-26
+          - macos-15
+      xcode_app:
+        description: "Xcode.app path on that runner (iOS 26 SDK required)"
+        required: true
+        default: "/Applications/Xcode_26.6.app"
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  SCHEME: TradingClock
+  APP_NAME: TradingClock
+  IPA_NAME: TradingClock-unsigned.ipa
+  HOMEBREW_NO_AUTO_UPDATE: "1"
+  HOMEBREW_NO_INSTALL_CLEANUP: "1"
+
+jobs:
+  core-tests:
+    name: Core tests (Linux)
+    runs-on: ubuntu-latest
+    container: swift:6.1
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run SwiftPM tests on Linux
+        run: swift test --parallel
+
+  build:
+    name: Build unsigned IPA (macOS)
+    runs-on: ${{ inputs.runner || 'macos-26' }}
+    needs: core-tests
+    env:
+      XCODE_APP: ${{ inputs.xcode_app || '/Applications/Xcode_26.6.app' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -d "$XCODE_APP" ]; then
+            echo "warning: $XCODE_APP not found; available Xcode apps:" >&2
+            ls -d /Applications/Xcode*.app >&2 || true
+            XCODE_APP="$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+            echo "falling back to $XCODE_APP" >&2
+          fi
+          echo "Runner: $(uname -m), macOS $(sw_vers -productVersion), Xcode app: $XCODE_APP"
+          sudo xcode-select -s "$XCODE_APP"
+          xcodebuild -version
+          xcodebuild -showsdks
+          swift --version
+
+      - name: Install XcodeGen
+        run: |
+          set -euo pipefail
+          brew install xcodegen
+          xcodegen --version
+
+      - name: Generate Xcode project
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          xcodegen generate --spec project.yml 2>&1 | tee build/xcodegen.log
+
+      - name: Build for iOS device (unsigned, no simulator)
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project TradingClock.xcodeproj \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build 2>&1 | tee build/xcodebuild.log
+
+      - name: Package unsigned IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP="build/DerivedData/Build/Products/Release-iphoneos/$APP_NAME.app"
+          test -d "$APP" || { echo "error: built app not found at $APP" >&2; exit 1; }
+          rm -rf build/Payload "build/$IPA_NAME"
+          mkdir -p build/Payload
+          cp -R "$APP" build/Payload/
+          (cd build && zip -qry "$IPA_NAME" Payload)
+          ls -lh "build/$IPA_NAME"
+
+      - name: Verify unsigned IPA
+        run: EXPECTED_MIN_IOS=26.0 APP_NAME=TradingClock bash scripts/verify-ipa.sh "build/$IPA_NAME"
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: TradingClock-unsigned-ipa
+          path: build/TradingClock-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            build/xcodegen.log
+            build/xcodebuild.log
+          if-no-files-found: ignore
+          retention-days: 14
