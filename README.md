@@ -63,6 +63,31 @@ gh run download <run-id> --pattern 'TradingClock-unsigned-ipa' --dir dist
 bash scripts/verify-ipa.sh dist/TradingClock-unsigned-ipa/TradingClock-unsigned.ipa
 ```
 
+## App Store screenshots (no Mac needed)
+
+`.github/workflows/screenshots.yml` (manual trigger) builds a simulator copy and captures
+every App Store size on iOS simulators:
+
+```bash
+gh workflow run screenshots.yml --ref main
+gh run watch <run-id> --exit-status
+gh run download <run-id> --pattern 'TradingClock-store-screenshots' --dir screenshots-out
+```
+
+Sets produced (JPEG, no alpha, sizes validated against Apple's spec):
+
+| Slot | Device used | Size |
+| --- | --- | --- |
+| iPhone Dynamic Island, medium — **required** | iPhone 17 Pro / 16 Pro / 17 | 1206×2622 or 1179×2556 |
+| iPhone Dynamic Island, large — recommended | iPhone 17 Pro Max / 16 Pro Max / 16 Plus | 1320×2868 / 1290×2796 / 1260×2736 |
+| iPad 13-inch — **required** for a universal app | iPad Pro 13-inch | 2064×2752 |
+
+Seven scenes per iPhone set: markets in Deep Space / Glacier(中文) / Dark Mocha, and Settings
+overview / Amber Dawn(中文) / reminders / language picker. Screen state comes from launch
+arguments handled in `App/ShotMode.swift` (`-TCScene`, `-TCTheme`, `-TCLang`, `-TCScroll`,
+`-TCOnly`); real users never hit that path and nothing is persisted. Run it locally on any Mac
+with `APP_PATH=... bash scripts/capture-screenshots.sh`.
+
 ## Install on a device (no Mac needed)
 
 1. Copy `TradingClock-unsigned.ipa` to the iPhone (AirDrop / iCloud Drive / Files).

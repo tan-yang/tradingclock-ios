@@ -38,12 +38,23 @@ final class AppModel {
     private(set) var settings: AppSettings
     var notificationAuthorization: NotificationAuthorization = .notDetermined
     var selectedTab: AppTab = .markets
+    /// Settings screen section to jump to, used only by screenshot automation.
+    var shotScrollTarget: String?
 
     init() {
         let store = SettingsStore(storage: UserDefaultsStorage())
         self.store = store
         self.notifications = NotificationCoordinator()
         self.settings = store.settings
+
+        // Screenshot automation: in-memory overrides only, nothing is persisted.
+        if let shot = ShotConfig.read() {
+            settings = shot.applying(to: settings)
+            if shot.scene == "settings" {
+                selectedTab = .settings
+            }
+            shotScrollTarget = shot.scroll
+        }
     }
 
     // MARK: - Derived state

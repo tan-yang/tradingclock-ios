@@ -42,3 +42,6 @@ ci-logs/
 Secrets/
 secrets/
 certificates/
+
+# 上架截图产物（CI 生成，勿提交）
+screenshots/

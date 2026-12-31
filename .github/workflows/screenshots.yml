@@ -1,0 +1,138 @@
+name: App Store screenshots
+
+# 只在手动触发时运行：在 macOS runner 上用 iOS 模拟器批量截取上架截图。
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "macOS runner label"
+        required: true
+        default: "macos-26"
+        type: choice
+        options:
+          - macos-26
+          - macos-15
+      xcode_app:
+        description: "Xcode.app path on that runner (needs an iOS 26 simulator runtime)"
+        required: true
+        default: "/Applications/Xcode_26.6.app"
+        type: string
+      skip_large:
+        description: "Skip the 6.9-inch set"
+        required: false
+        default: false
+        type: boolean
+      skip_ipad:
+        description: "Skip the 13-inch iPad set (only valid if the app stops supporting iPad)"
+        required: false
+        default: false
+        type: boolean
+      launch_wait:
+        description: "Seconds to wait after each launch"
+        required: false
+        default: "6"
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  SCHEME: TradingClock
+  APP_NAME: TradingClock
+  BUNDLE_ID: com.yang.tradingclock
+  HOMEBREW_NO_AUTO_UPDATE: "1"
+  HOMEBREW_NO_INSTALL_CLEANUP: "1"
+
+jobs:
+  screenshots:
+    name: Capture on iOS simulator
+    runs-on: ${{ inputs.runner || 'macos-26' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        shell: bash
+        run: |
+          set -euo pipefail
+          XCODE_APP="${{ inputs.xcode_app || '/Applications/Xcode_26.6.app' }}"
+          if [ ! -d "$XCODE_APP" ]; then
+            echo "warning: $XCODE_APP not found; available Xcode apps:" >&2
+            ls -d /Applications/Xcode*.app >&2 || true
+            XCODE_APP="$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+            echo "falling back to $XCODE_APP" >&2
+          fi
+          sudo xcode-select -s "$XCODE_APP"
+          xcodebuild -version
+          xcodebuild -showsdks
+          echo "--- available iOS simulator runtimes"
+          xcrun simctl list runtimes
+          echo "--- devices on newest runtime"
+          xcrun simctl list devices available | sed -n '1,60p'
+
+      - name: Install XcodeGen
+        run: |
+          set -euo pipefail
+          brew install xcodegen
+          xcodegen --version
+
+      - name: Generate Xcode project
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          xcodegen generate --spec project.yml 2>&1 | tee build/xcodegen.log
+
+      - name: Build for iOS simulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project TradingClock.xcodeproj \
+            -scheme "$SCHEME" \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/SimDerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            build 2>&1 | tee build/xcodebuild-simulator.log
+
+      - name: Capture screenshots
+        shell: bash
+        env:
+          APP_PATH: build/SimDerivedData/Build/Products/Debug-iphonesimulator/TradingClock.app
+          OUT_DIR: screenshots
+          BUNDLE_ID: ${{ env.BUNDLE_ID }}
+          SKIP_LARGE: ${{ inputs.skip_large && '1' || '0' }}
+          SKIP_IPAD: ${{ inputs.skip_ipad && '1' || '0' }}
+          LAUNCH_WAIT: ${{ inputs.launch_wait || '6' }}
+        run: bash scripts/capture-screenshots.sh screenshots
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: TradingClock-store-screenshots
+          path: |
+            screenshots
+            !screenshots/**/*.png
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload raw PNGs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TradingClock-store-screenshots-png
+          path: screenshots
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshot-build-logs
+          path: |
+            build/xcodegen.log
+            build/xcodebuild-simulator.log
+          if-no-files-found: ignore
+          retention-days: 14

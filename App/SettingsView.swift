@@ -9,27 +9,41 @@ struct SettingsView: View {
         let theme = model.theme
         ZStack {
             BackgroundView(theme: theme)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    Text(model.t("tabSettings"))
-                        .font(.system(size: 32, weight: .bold))
-                        .foregroundStyle(theme.textPrimary)
-                        .padding(.horizontal, 6)
-                        .padding(.top, 10)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 22) {
+                        Text(model.t("tabSettings"))
+                            .font(.system(size: 32, weight: .bold))
+                            .foregroundStyle(theme.textPrimary)
+                            .padding(.horizontal, 6)
+                            .padding(.top, 10)
 
-                    AppearanceSection(theme: theme)
-                    MarketsSection(theme: theme)
-                    LanguageSection(theme: theme)
-                    NotificationsSection(theme: theme)
-                    AboutSection(theme: theme)
-                    SupportSection(theme: theme)
+                        AppearanceSection(theme: theme)
+                            .id("appearance")
+                        MarketsSection(theme: theme)
+                            .id("markets")
+                        LanguageSection(theme: theme)
+                            .id("language")
+                        NotificationsSection(theme: theme)
+                            .id("notifications")
+                        AboutSection(theme: theme)
+                            .id("about")
+                        SupportSection(theme: theme)
+                            .id("support")
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 36)
+                    .frame(maxWidth: 640)
+                    .frame(maxWidth: .infinity)
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 36)
-                .frame(maxWidth: 640)
-                .frame(maxWidth: .infinity)
+                .scrollIndicators(.hidden)
+                .task {
+                    // Screenshot automation only: jump to a requested section.
+                    guard let target = model.shotScrollTarget else { return }
+                    try? await Task.sleep(nanoseconds: 500_000_000)
+                    proxy.scrollTo(target, anchor: .top)
+                }
             }
-            .scrollIndicators(.hidden)
         }
     }
 }
