@@ -64,15 +64,21 @@ import json, re, subprocess, sys
 
 candidates = [c.strip() for c in sys.argv[1].split(",") if c.strip()]
 data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "--json"]))
+# `simctl list devices --json` has no top-level "runtimes" key; the runtime
+# identifiers are the keys of "devices".
+devices = data.get("devices", {})
 rt_re = re.compile(r"^com\.apple\.CoreSimulator\.SimRuntime\.iOS-(\d+)(?:[._-](\d+))?")
 
 runtimes = []
-for ident, info in data.get("runtimes", {}).items():
-    m = rt_re.match(ident)
-    if m and info.get("isAvailable", True):
-        runtimes.append(((int(m.group(1)), int(m.group(2) or 0)), ident))
+for rid, devs in devices.items():
+    m = rt_re.match(rid)
+    if not m:
+        continue
+    usable = [d for d in devs if d.get("isAvailable", True) and d.get("state") != "Deleting"]
+    if usable:
+        runtimes.append(((int(m.group(1)), int(m.group(2) or 0)), rid))
 if not runtimes:
-    sys.exit("no usable iOS simulator runtime installed")
+    sys.exit("no usable iOS simulator runtime; runtime keys: " + ", ".join(sorted(devices)))
 runtimes.sort(reverse=True)
 
 
@@ -111,7 +117,12 @@ check_size() {
   if [[ "$ok" != 1 ]]; then
     fail "$file is $dims, expected one of: $*"
   fi
-  printf '    size OK %s\n' "$dims"
+  local bytes
+  bytes="$(wc -c < "$file" | tr -d ' ')"
+  if [[ "$bytes" -lt 60000 ]]; then
+    fail "$file looks blank (${bytes} bytes)"
+  fi
+  printf '    size OK %s, %s KB\n' "$dims" "$((bytes / 1024))"
 }
 
 capture_class() {
